@@ -1,0 +1,406 @@
+{
+  "info": {
+    "_postman_id": "c373bd5d-7a1d-4e6a-82dd-2fde0d3c4191",
+    "name": "ChatUp",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "3035241"
+  },
+  "item": [
+    {
+      "name": "ChatUp Backend (tested in chat)",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Verify API is running (tested in chat)."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('X-User-Id', json.user_id);",
+                  "    if (json.user_id) {",
+                  "        pm.collectionVariables.set('thread_id', json.user_id + ':main');",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"demo-user\",\n  \"display_name\": \"Demo User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "POST /api/auth/login — creates user and default :main thread (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Threads",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/threads/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                ""
+              ]
+            },
+            "description": "GET /api/threads/ — requires X-User-Id header (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Thread",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.thread_id) {",
+                  "        pm.collectionVariables.set('thread_id', json.thread_id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Project brainstorm\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/threads/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                ""
+              ]
+            },
+            "description": "POST /api/threads/ — creates thread with UUID suffix (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Thread",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Renamed thread\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/threads/{{thread_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                "{{thread_id}}"
+              ]
+            },
+            "description": "PATCH /api/threads/{thread_id} — rename thread (E2E tested; PUT also supported)."
+          },
+          "response": []
+        },
+        {
+          "name": "Chat in Thread",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Say hi in one short sentence.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/threads/{{thread_id}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                "{{thread_id}}",
+                "chat"
+              ]
+            },
+            "description": "POST /api/threads/{thread_id}/chat — in-memory short-term chat + touch_thread (E2E tested). Requires OPENAI_API_KEY on server."
+          },
+          "response": []
+        },
+        {
+          "name": "List All Memory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memory/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memory",
+                ""
+              ]
+            },
+            "description": "GET /api/memory/ — lists all long-term memory buckets (semantic, episodes, profile, procedural) for X-User-Id.\nRun several Chat in Thread calls first, then wait ~90s for langmem reflection (memory_debounce_seconds + LLM). E2E tested."
+          },
+          "response": []
+        },
+        {
+          "name": "List Semantic Memory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memory/semantic",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memory",
+                "semantic"
+              ]
+            },
+            "description": "GET /api/memory/semantic — semantic facts for the user (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Episodes Memory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memory/episodes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memory",
+                "episodes"
+              ]
+            },
+            "description": "GET /api/memory/episodes — episodic memory for the user (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Profile Memory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memory/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memory",
+                "profile"
+              ]
+            },
+            "description": "GET /api/memory/profile — profile memory for the user (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Procedural Memory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/memory/procedural",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "memory",
+                "procedural"
+              ]
+            },
+            "description": "GET /api/memory/procedural — procedural / behavior preferences for the user (E2E tested)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Thread Messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/threads/{{thread_id}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                "{{thread_id}}",
+                "messages"
+              ]
+            },
+            "description": "GET /api/threads/{thread_id}/messages — LangGraph checkpoint chat history (E2E tested). Requires X-User-Id header."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "X-User-Id",
+      "value": "e2e-user-1795536606"
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "thread_id",
+      "value": "e2e-user-1795536606:main"
+    }
+  ]
+}
