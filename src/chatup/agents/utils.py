@@ -1,6 +1,15 @@
 from __future__ import annotations
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+import json
+from typing import Any
+
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 
 
 def _content(message: BaseMessage) -> str:
@@ -27,6 +36,35 @@ def extract_assistant_reply(messages: list[BaseMessage]) -> str:
         if text:
             return text
     return ""
+
+
+def messages_to_openai_dicts(messages: list[BaseMessage]) -> list[dict[str, Any]]:
+    """Convert LangChain chat messages to OpenAI Chat Completions message dicts."""
+    output: list[dict[str, Any]] = []
+
+    for message in messages:
+        if isinstance(message, SystemMessage):
+            output.append({"role": "system", "content": _content(message)})
+        elif isinstance(message, HumanMessage):
+            output.append({"role": "user", "content": _content(message)})
+        elif isinstance(message, AIMessage):
+            item: dict[str, Any] = {"role": "assistant", "content": _content(message)}
+            output.append(item)
+        elif isinstance(message, ToolMessage):
+            output.append(
+                {
+                    "role": "tool",
+                    "content": _content(message),
+                    "tool_call_id": message.tool_call_id,
+                }
+            )
+        else:
+            raise TypeError(
+                f"Unsupported message type for OpenAI conversion: {type(message).__name__}"
+            )
+
+    return output
+
 
 def checkpoint_messages_to_chat(messages: list[BaseMessage]) -> list[dict[str, str]]:
     output: list[dict[str, str]] = []

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     chat_model: str = "gpt-4o-mini"
     memory_model: str = "gpt-4o-mini"
 
+    memory_debounce_seconds: float = 8.0
+
     @property
     def database_url(self) -> str:
         return (
