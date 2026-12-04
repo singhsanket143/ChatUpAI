@@ -55,3 +55,18 @@ def get_thread_messages(
 ) -> list[dict[str, str]]:
     assert_thread_belongs_to_user(pool, user_id, thread_id)
     return runtime.get_chat_history(user_id, thread_id)
+
+
+def get_thread_compaction(
+    pool: ConnectionPool,
+    runtime: AppRuntime,
+    user_id: str,
+    thread_id: str,
+) -> dict:
+    assert_thread_belongs_to_user(pool, user_id, thread_id)
+    summary = runtime.get_compaction_summary(user_id, thread_id)
+    return {
+        "thread_id": thread_id,
+        "has_compaction": summary is not None,
+        "summary": summary,
+    }

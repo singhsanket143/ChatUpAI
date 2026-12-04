@@ -4,11 +4,16 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
-from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, RemoveMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 
-from chatup.agents.utils import _content, extract_assistant_reply
+from chatup.agents.utils import (
+    _content,
+    extract_assistant_reply,
+    extract_compaction_summary,
+    is_summarization_message,
+)
 
 
 def _emit(event: dict[str, Any]) -> str:
@@ -36,6 +41,8 @@ def iter_chat_sse_events(
     yield _emit({"type": "status", "message": "Thinking"})
 
     started_tokens = False
+    prior = (agent.get_state(config).values or {}).get("messages") or []
+    message_count = len(prior) + 1
     try:
         for mode, data in agent.stream(
             {"messages": [{"role": "user", "content": user_message}]},
@@ -61,7 +68,25 @@ def iter_chat_sse_events(
                 messages = (update or {}).get("messages") or []
                 if not isinstance(messages, list):
                     messages = [messages]
-                for message in messages:
+                kept = [message for message in messages if not isinstance(message, RemoveMessage)]
+                if any(isinstance(message, RemoveMessage) for message in messages) and any(
+                    is_summarization_message(message) for message in kept
+                ):
+                    summary = extract_compaction_summary(kept) or ""
+                    yield _emit(
+                        {
+                            "type": "compaction",
+                            "trigger": "auto",
+                            "messages_before": message_count,
+                            "messages_after": len(kept),
+                            "summary_preview": summary[:240] or None,
+                        }
+                    )
+                    message_count = len(kept)
+                    continue
+
+                message_count += len(kept)
+                for message in kept:
                     if isinstance(message, AIMessage):
                         for call in message.tool_calls or []:
                             yield _emit(

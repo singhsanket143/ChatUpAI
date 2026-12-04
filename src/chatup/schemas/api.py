@@ -42,6 +42,12 @@ class ChatResponse(BaseModel):
     reply: str = Field(..., description="The reply to the message")
     thread_id: str = Field(..., description="The thread ID")
 
+
+class CompactionSummaryResponse(BaseModel):
+    thread_id: str = Field(..., description="The thread ID")
+    has_compaction: bool = Field(..., description="Whether a compaction summary exists")
+    summary: str | None = Field(None, description="The latest auto-compaction summary")
+
 MemoryType = Literal["semantic", "episodes", "profile", "procedural"]
 
 

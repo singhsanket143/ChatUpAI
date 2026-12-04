@@ -27,6 +27,28 @@ def _content(message: BaseMessage) -> str:
     return str(content)
 
 
+_SUMMARY_HEADER = "Here is a summary of the conversation to date:\n\n"
+
+
+def is_summarization_message(message: BaseMessage) -> bool:
+    if not isinstance(message, HumanMessage):
+        return False
+    kwargs = message.additional_kwargs or {}
+    return kwargs.get("lc_source") == "summarization"
+
+
+def extract_compaction_summary(messages: list[BaseMessage]) -> str | None:
+    """Latest auto-compact summary stored in checkpointed thread messages."""
+    for message in messages:
+        if not is_summarization_message(message):
+            continue
+        text = _content(message).strip()
+        if text.startswith(_SUMMARY_HEADER):
+            text = text[len(_SUMMARY_HEADER) :].strip()
+        return text or None
+    return None
+
+
 def extract_assistant_reply(messages: list[BaseMessage]) -> str:
     """Last non-empty assistant text (skips tool-call-only turns)."""
     for message in reversed(messages):
@@ -71,6 +93,8 @@ def checkpoint_messages_to_chat(messages: list[BaseMessage]) -> list[dict[str, s
 
     for message in messages:
         if isinstance(message, HumanMessage):
+            if is_summarization_message(message):
+                continue
             text = _content(message) 
             if text.strip():
                 output.append({
