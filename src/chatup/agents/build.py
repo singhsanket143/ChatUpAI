@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import SummarizationMiddleware
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.postgres import PostgresStore
@@ -71,10 +72,23 @@ def build_agent(
                 instructions=tool_instructions,
             )
         )
+    middleware = []
+    if settings.compaction_auto_enabled:
+        middleware.append(
+            SummarizationMiddleware(
+                settings.summarization_model,
+                trigger=[
+                    ("messages", settings.compaction_trigger_messages),
+                    ("tokens", settings.compaction_trigger_tokens),
+                ],
+                keep=("messages", settings.compaction_keep_messages),
+            )
+        )
     return create_agent(
         settings.chat_model,
         tools=tools,
         system_prompt=_CHAT_SYSTEM_PROMPT,
+        middleware=middleware,
         store=store,
         checkpointer=checkpointer,
     ).with_config({"recursion_limit": 50})
