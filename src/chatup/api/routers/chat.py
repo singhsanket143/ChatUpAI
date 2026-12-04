@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
 from chatup.api.deps import AppRuntimeDep, PoolDep, UserIdDep
 from chatup.repositories import touch_thread
 from chatup.schemas.api import ChatRequest, ChatResponse, MessageResponse
-from chatup.services.chat import chat_once, get_thread_messages
+from chatup.services.chat import chat_once, chat_stream, get_thread_messages
 
 router = APIRouter(prefix="/api/threads", tags=["chat"])
 
@@ -37,3 +38,28 @@ def chat_in_thread(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     touch_thread(pool, thread_id)
     return ChatResponse(reply=reply, thread_id=tid)
+
+
+@router.post("/{thread_id}/chat/stream")
+def stream_chat_in_thread(
+    thread_id: str,
+    body: ChatRequest,
+    pool: PoolDep,
+    runtime: AppRuntimeDep,
+    user_id: UserIdDep,
+) -> StreamingResponse:
+    try:
+        events = chat_stream(pool, runtime, user_id, thread_id, body.message)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

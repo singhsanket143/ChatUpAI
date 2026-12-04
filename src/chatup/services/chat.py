@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from psycopg_pool import ConnectionPool
 
 from chatup.agents.runtime import AppRuntime
+from chatup.agents.streaming import iter_chat_sse_events
+from chatup.repositories import touch_thread
 from chatup.services.threads import assert_thread_belongs_to_user
 
 
@@ -16,6 +20,31 @@ def chat_once(
     assert_thread_belongs_to_user(pool, user_id, thread_id)
     reply, _ = runtime.chat(user_id, thread_id, message)
     return reply, thread_id
+
+
+def chat_stream(
+    pool: ConnectionPool,
+    runtime: AppRuntime,
+    user_id: str,
+    thread_id: str,
+    message: str,
+) -> Iterator[str]:
+    assert_thread_belongs_to_user(pool, user_id, thread_id)
+    config = runtime._chat_config(user_id, thread_id)
+
+    def events() -> Iterator[str]:
+        yield from iter_chat_sse_events(
+            runtime.agent,
+            user_message=message,
+            config=config,
+            thread_id=thread_id,
+        )
+        snapshot = runtime.agent.get_state(config)
+        messages = (snapshot.values or {}).get("messages") or []
+        runtime.memory.schedule_background(messages, config)
+        touch_thread(pool, thread_id)
+
+    return events()
 
 
 def get_thread_messages(
