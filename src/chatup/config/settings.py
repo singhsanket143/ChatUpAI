@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     postgres_pool_open: bool = True
 
     openai_api_key: str = ""
-    chat_model: str = "gpt-5"
+    chat_model: str = "gpt-6-luna"
     summarization_model: str = "gpt-4o-mini"
     memory_model: str = "gpt-4o-mini"
 
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     compaction_auto_enabled: bool = True
     compaction_trigger_messages: int = 30
     compaction_trigger_tokens: int = 50000
-    compaction_keep_messages: int = 20
+    compaction_keep_messages: int = 5
 
     @property
     def database_url(self) -> str:

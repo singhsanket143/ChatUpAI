@@ -5,8 +5,20 @@ from fastapi.responses import StreamingResponse
 
 from chatup.api.deps import AppRuntimeDep, PoolDep, UserIdDep
 from chatup.repositories import touch_thread
-from chatup.schemas.api import ChatRequest, ChatResponse, CompactionSummaryResponse, MessageResponse
-from chatup.services.chat import chat_once, chat_stream, get_thread_compaction, get_thread_messages
+from chatup.schemas.api import (
+    ChatRequest,
+    ChatResponse,
+    CompactThreadResult,
+    CompactionSummaryResponse,
+    MessageResponse,
+)
+from chatup.services.chat import (
+    chat_once,
+    chat_stream,
+    compact_thread_history,
+    get_thread_compaction,
+    get_thread_messages,
+)
 
 router = APIRouter(prefix="/api/threads", tags=["chat"])
 
@@ -32,6 +44,22 @@ def get_thread_compaction_summary(
     return CompactionSummaryResponse(
         **get_thread_compaction(pool, runtime, user_id, thread_id)
     )
+
+
+@router.post("/{thread_id}/compact", response_model=CompactThreadResult)
+def compact_thread(
+    thread_id: str,
+    pool: PoolDep,
+    runtime: AppRuntimeDep,
+    user_id: UserIdDep,
+) -> CompactThreadResult:
+    try:
+        result = compact_thread_history(pool, runtime, user_id, thread_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return CompactThreadResult(**result)
 
 
 @router.post("/{thread_id}/chat", response_model=ChatResponse)

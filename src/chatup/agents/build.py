@@ -54,6 +54,26 @@ says so. If nothing relevant is found, say so briefly and answer; if the user st
 use manage_semantic_memory when appropriate."""
 
 
+def build_summarization_middleware(
+    settings: Settings,
+    *,
+    manual: bool = False,
+) -> SummarizationMiddleware:
+    keep = settings.compaction_keep_messages
+    if manual:
+        trigger: tuple | list = ("messages", keep + 1)
+    else:
+        trigger = [
+            ("messages", settings.compaction_trigger_messages),
+            ("tokens", settings.compaction_trigger_tokens),
+        ]
+    return SummarizationMiddleware(
+        settings.summarization_model,
+        trigger=trigger,
+        keep=("messages", keep),
+    )
+
+
 def build_agent(
     settings: Settings, 
     store: PostgresStore,
@@ -74,16 +94,7 @@ def build_agent(
         )
     middleware = []
     if settings.compaction_auto_enabled:
-        middleware.append(
-            SummarizationMiddleware(
-                settings.summarization_model,
-                trigger=[
-                    ("messages", settings.compaction_trigger_messages),
-                    ("tokens", settings.compaction_trigger_tokens),
-                ],
-                keep=("messages", settings.compaction_keep_messages),
-            )
-        )
+        middleware.append(build_summarization_middleware(settings))
     return create_agent(
         settings.chat_model,
         tools=tools,

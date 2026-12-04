@@ -70,3 +70,16 @@ def get_thread_compaction(
         "has_compaction": summary is not None,
         "summary": summary,
     }
+
+
+def compact_thread_history(
+    pool: ConnectionPool,
+    runtime: AppRuntime,
+    user_id: str,
+    thread_id: str,
+) -> dict:
+    assert_thread_belongs_to_user(pool, user_id, thread_id)
+    result = runtime.compact_thread(user_id, thread_id)
+    if result["compacted"]:
+        touch_thread(pool, thread_id)
+    return result
