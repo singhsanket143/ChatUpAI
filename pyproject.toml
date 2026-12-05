@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "e2b-code-interpreter>=2.11.14",
     "fastapi>=0.115.0",
     "langchain>=1.5.2",
     "langchain-core>=1.8.4",

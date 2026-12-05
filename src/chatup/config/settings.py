@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""
     langsmith_project: str = ""
+    e2b_api_key: str = ""
+    e2b_sandbox_timeout_seconds: int = 600
+    e2b_execution_timeout_seconds: int = 60
     chat_model: str = "gpt-6-luna"
     summarization_model: str = "gpt-4o-mini"
     memory_model: str = "gpt-4o-mini"
@@ -50,11 +53,13 @@ class Settings(BaseSettings):
 def _export_provider_env(settings: Settings) -> None:
     """Copy provider settings into os.environ before any model client reads them.
 
-    Pydantic loads `.env` into Settings only. LangChain and LangSmith read the
-    process environment, and LangSmith caches those lookups.
+    Pydantic loads `.env` into Settings only. LangChain, LangSmith, and the E2B
+    SDK read the process environment, and LangSmith caches those lookups.
     """
     if settings.openai_api_key:
         os.environ.setdefault("OPENAI_API_KEY", settings.openai_api_key)
+    if settings.e2b_api_key:
+        os.environ.setdefault("E2B_API_KEY", settings.e2b_api_key)
     if settings.langsmith_tracing:
         os.environ["LANGSMITH_TRACING"] = "true"
     if settings.langsmith_api_key:
