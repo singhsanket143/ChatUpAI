@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     postgres_pool_open: bool = True
 
     openai_api_key: str = ""
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = ""
     chat_model: str = "gpt-6-luna"
     summarization_model: str = "gpt-4o-mini"
     memory_model: str = "gpt-4o-mini"
@@ -44,10 +47,28 @@ class Settings(BaseSettings):
         return dict_row
 
 
+def _export_provider_env(settings: Settings) -> None:
+    """Copy provider settings into os.environ before any model client reads them.
+
+    Pydantic loads `.env` into Settings only. LangChain and LangSmith read the
+    process environment, and LangSmith caches those lookups.
+    """
+    if settings.openai_api_key:
+        os.environ.setdefault("OPENAI_API_KEY", settings.openai_api_key)
+    if settings.langsmith_tracing:
+        os.environ["LANGSMITH_TRACING"] = "true"
+    if settings.langsmith_api_key:
+        os.environ.setdefault("LANGSMITH_API_KEY", settings.langsmith_api_key)
+    if settings.langsmith_project:
+        os.environ.setdefault("LANGSMITH_PROJECT", settings.langsmith_project)
+    from langsmith.utils import get_env_var
+
+    get_env_var.cache_clear()
+
+
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
-    if settings.openai_api_key:
-        os.environ.setdefault("OPENAI_API_KEY", settings.openai_api_key)
+    _export_provider_env(settings)
     return settings
 
