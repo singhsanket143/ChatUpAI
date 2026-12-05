@@ -31,6 +31,17 @@ def _args_summary(args: Any) -> str:
         return str(args)
 
 
+def _e2b_status_event(config: RunnableConfig) -> dict[str, Any] | None:
+    configurable = config.get("configurable") or {}
+    decision = configurable.get("execution_decision")
+    if decision == "execute":
+        language = configurable.get("source_language") or "code"
+        return {"type": "e2b_status", "enabled": True, "message": f"Sandbox execution ({language})"}
+    if decision == "answer":
+        return {"type": "e2b_status", "enabled": False, "message": "No sandbox"}
+    return None
+
+
 def iter_chat_sse_events(
     agent: CompiledStateGraph,
     user_message: str,
@@ -38,6 +49,9 @@ def iter_chat_sse_events(
     thread_id: str,
 ) -> Iterator[str]:
     yield _emit({"type": "start"})
+    status = _e2b_status_event(config)
+    if status is not None:
+        yield _emit(status)
     yield _emit({"type": "status", "message": "Thinking"})
 
     started_tokens = False

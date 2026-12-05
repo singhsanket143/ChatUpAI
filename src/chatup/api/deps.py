@@ -33,7 +33,12 @@ def require_user_id(
 
 
 def shutdown_runtime() -> None:
-    return None
+    if get_app_runtime.cache_info().currsize:
+        get_app_runtime().close()
+        get_app_runtime.cache_clear()
+    if get_db_pool.cache_info().currsize:
+        get_db_pool().close()
+        get_db_pool.cache_clear()
 
 
 PoolDep = Annotated[ConnectionPool, Depends(get_db_pool)]

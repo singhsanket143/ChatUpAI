@@ -138,7 +138,8 @@ class AppRuntime:
             return config
         prior = (self.agent.get_state(config).values or {}).get("messages") or []
         decision = decide_execution(self.settings, prior, user_message)
-        config["configurable"]["execution_decision"] = decision
+        config["configurable"]["execution_decision"] = decision.choice
+        config["configurable"]["source_language"] = decision.source_language
         return config
 
     def _chat_config(self, user_id: str, thread_id: str) -> RunnableConfig:
