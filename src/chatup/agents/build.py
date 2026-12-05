@@ -8,6 +8,8 @@ from langgraph.store.postgres import PostgresStore
 from langmem import create_manage_memory_tool, create_search_memory_tool
 
 
+from chatup.agents.e2b_tools import build_e2b_tools
+from chatup.agents.execution_decision import ExecutionRouteMiddleware
 from chatup.config import Settings
 
 _USER_MEMORY_NS = ("users", "{langgraph_user_id}")
@@ -75,9 +77,11 @@ def build_summarization_middleware(
 
 
 def build_agent(
-    settings: Settings, 
+    settings: Settings,
     store: PostgresStore,
-    checkpointer: PostgresSaver) -> CompiledStateGraph:
+    checkpointer: PostgresSaver,
+    sandbox_ids: dict[str, str],
+) -> CompiledStateGraph:
     tools: list = [
         create_manage_memory_tool(
             (*_USER_MEMORY_NS, "semantic"),
@@ -92,7 +96,9 @@ def build_agent(
                 instructions=tool_instructions,
             )
         )
-    middleware = []
+    if settings.e2b_api_key:
+        tools.extend(build_e2b_tools(settings, sandbox_ids))
+    middleware = [ExecutionRouteMiddleware()]
     if settings.compaction_auto_enabled:
         middleware.append(build_summarization_middleware(settings))
     return create_agent(

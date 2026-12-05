@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 
 from psycopg_pool import ConnectionPool
@@ -30,9 +31,13 @@ def chat_stream(
     message: str,
 ) -> Iterator[str]:
     assert_thread_belongs_to_user(pool, user_id, thread_id)
-    config = runtime._chat_config(user_id, thread_id)
 
     def events() -> Iterator[str]:
+        try:
+            config = runtime.prepare_turn(user_id, thread_id, message)
+        except Exception as exc:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)}, ensure_ascii=False)}\n\n"
+            return
         yield from iter_chat_sse_events(
             runtime.agent,
             user_message=message,

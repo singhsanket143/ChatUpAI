@@ -11,6 +11,7 @@ from langgraph.store.postgres import PostgresStore
 
 from chatup.agents.build import build_agent, build_summarization_middleware
 from chatup.agents.e2b_tools import kill_sandboxes
+from chatup.agents.execution_decision import decide_execution
 from chatup.agents.memory_runtime import MemoryRuntime, build_memory_runtime, build_store
 from chatup.agents.utils import (
     checkpoint_messages_to_chat,
@@ -46,7 +47,7 @@ class AppRuntime:
     )
 
     def chat(self, user_id: str, thread_id: str, user_message: str) -> tuple[str, list[BaseMessage]]:
-        config = self._chat_config(user_id, thread_id)
+        config = self.prepare_turn(user_id, thread_id, user_message)
         self.agent.invoke(
             {"messages": [{"role": "user", "content": user_message}]},
             config=config,
@@ -131,6 +132,15 @@ class AppRuntime:
         items = self.store.search(namespace, limit=limit)
         return [item.dict() for item in items]
 
+    def prepare_turn(self, user_id: str, thread_id: str, user_message: str) -> RunnableConfig:
+        config = self._chat_config(user_id, thread_id)
+        if not self.settings.e2b_api_key:
+            return config
+        prior = (self.agent.get_state(config).values or {}).get("messages") or []
+        decision = decide_execution(self.settings, prior, user_message)
+        config["configurable"]["execution_decision"] = decision
+        return config
+
     def _chat_config(self, user_id: str, thread_id: str) -> RunnableConfig:
         return {
             "configurable": {
@@ -156,7 +166,8 @@ def create_app_runtime(settings: Settings) -> AppRuntime:
     checkpointer = checkpointer_cm.__enter__()
     checkpointer.setup()
     memory = build_memory_runtime(settings, store)
-    agent = build_agent(settings, store, checkpointer)
+    sandbox_ids: dict[str, str] = {}
+    agent = build_agent(settings, store, checkpointer, sandbox_ids)
     return AppRuntime(
         settings=settings,
         checkpointer=checkpointer,
@@ -165,4 +176,5 @@ def create_app_runtime(settings: Settings) -> AppRuntime:
         _store_cm=store_cm,
         store=store,
         memory=memory,
+        sandbox_ids=sandbox_ids,
     )
