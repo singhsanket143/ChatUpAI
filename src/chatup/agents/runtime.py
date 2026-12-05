@@ -10,6 +10,7 @@ from langgraph.store.postgres import PostgresStore
 
 
 from chatup.agents.build import build_agent, build_summarization_middleware
+from chatup.agents.e2b_tools import kill_sandboxes
 from chatup.agents.memory_runtime import MemoryRuntime, build_memory_runtime, build_store
 from chatup.agents.utils import (
     checkpoint_messages_to_chat,
@@ -34,6 +35,7 @@ class AppRuntime:
     agent: CompiledStateGraph
     store: PostgresStore
     memory: MemoryRuntime = field(repr=False)
+    sandbox_ids: dict[str, str] = field(default_factory=dict, repr=False)
     _checkpointer_cm: AbstractContextManager[PostgresSaver] | None = field(
         default=None,
         repr=False,
@@ -139,6 +141,7 @@ class AppRuntime:
         }
 
     def close(self) -> None:
+        kill_sandboxes(self.settings, self.sandbox_ids)
         if self._checkpointer_cm is not None:
             self._checkpointer_cm.__exit__(None, None, None)
             self._checkpointer_cm = None
